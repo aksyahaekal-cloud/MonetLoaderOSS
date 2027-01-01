@@ -14,29 +14,16 @@
 namespace {
 void set_default_profile(rapidjson::Document& doc)
 {
-  doc["gtasa_name"].SetString("libGTASA.so", doc.GetAllocator());
-  doc["compat_scripts"].SetArray();
-
+  // Parse a complete object: assigning through doc["key"] on an empty Document adds nothing.
 #if INTPTR_MAX == INT64_MAX
-  doc["profile_name"].SetString("default GTA:2.1 SAMP:NULL", doc.GetAllocator());
-  doc["samp_name"] = "";
-  doc["receiveignorerpc_pattern"] = "";
-  doc["cnetgame_ctor_pattern"] = "";
-  doc["rakclientinterface_netgame_offset"] = 0;
-  doc["use_samp_touch_workaround"] = false;
-  doc["nveventinsertnewest_offset"] = 0x0;
+  doc.Parse(R"({"gtasa_name":"libGTASA.so","compat_scripts":[],"profile_name":"default GTA:2.1 SAMP:NULL",)"
+            R"("samp_name":"","receiveignorerpc_pattern":"","cnetgame_ctor_pattern":"",)"
+            R"("rakclientinterface_netgame_offset":0,"use_samp_touch_workaround":false,"nveventinsertnewest_offset":0})");
 #else
-  doc["profile_name"].SetString("default GTA:2.0 SAMP:ARZ-15.0.8", doc.GetAllocator());
-  doc["samp_name"].SetString("libsamp.so", doc.GetAllocator());
-  doc["receiveignorerpc_pattern"].SetString(
-      "F0B503AF2DE900????B004460068C16A20468847",
-      doc.GetAllocator());
-  doc["cnetgame_ctor_pattern"].SetString(
-      "F0B503AF2DE9000788B00D46????9146????0446002079447A44",
-      doc.GetAllocator());
-  doc["rakclientinterface_netgame_offset"] = 528;
-  doc["use_samp_touch_workaround"] = true;
-  doc["nveventinsertnewest_offset"] = 0x27C4F0;
+  doc.Parse(R"({"gtasa_name":"libGTASA.so","compat_scripts":[],"profile_name":"default GTA:2.0 SAMP:ARZ-15.0.8",)"
+            R"("samp_name":"libsamp.so","receiveignorerpc_pattern":"F0B503AF2DE900????B004460068C16A20468847",)"
+            R"("cnetgame_ctor_pattern":"F0B503AF2DE9000788B00D46????9146????0446002079447A44",)"
+            R"("rakclientinterface_netgame_offset":528,"use_samp_touch_workaround":true,"nveventinsertnewest_offset":2606320})");
 #endif
 }
 }
