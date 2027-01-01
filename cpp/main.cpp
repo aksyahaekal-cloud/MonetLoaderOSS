@@ -76,6 +76,23 @@ void h_and_touchevent(int type, int num, int x, int y)
   }
 }
 
+// Single player: hook the game function itself. On arm64 the GOT entry alone is not enough,
+// because calls inside libGTASA do not have to go through it.
+monethook::hook<void(int, int, int, int)> o_and_touch_direct;
+void h_and_touch_direct(int type, int num, int x, int y)
+{
+  static int logged = 0;
+  if (logged < 3) {
+    ++logged;
+    logger::log<logger::LV_SYSTEM, false>(nullptr, "touch received: type {} num {} at {} {}", type, num, x, y);
+  }
+  if (lua::script_manager::initialized()) {
+    submit_touch(type == 4 ? touch_handler::touch_type::POP : type, num, x, y);
+  } else {
+    o_and_touch_direct(type, num, x, y);
+  }
+}
+
 #if SAMP_MODE >= 1
 struct NvVec2 {
   float x, y;
@@ -167,7 +184,9 @@ void process_touch()
   for (auto& i : g_touch_queue) {
     if (!on_touch(i.type, i.num, i.x, i.y)) {
       using and_touchevent_t = void (*)(int, int, int, int);
-      if (o_and_touchevent.applied())
+      if (o_and_touch_direct.applied())
+        o_and_touch_direct(i.type, i.num, i.x, i.y);
+      else if (o_and_touchevent.applied())
         o_and_touchevent(i.type, i.num, i.x, i.y);
       else
         (*reinterpret_cast<and_touchevent_t*>(lib_manager::got_and_touchevent))(i.type, i.num, i.x, i.y);
@@ -374,8 +393,13 @@ void do_init()
   o_opengl_cameraendupdate = { opengl_cameraendupdate, h_opengl_cameraendupdate };
   o_opengl_cameraendupdate.apply();
 #if SAMP_MODE == 0
-  o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
-  o_and_touchevent.apply();
+  o_and_touch_direct = { reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14AND_TouchEventiiii")), h_and_touch_direct };
+  bool direct = o_and_touch_direct.apply() == monethook::detail::hook_result::success;
+  logger::log<logger::LV_SYSTEM, false>(nullptr, "touch hook: {}", direct ? "direct" : "got fallback");
+  if (!direct) {
+    o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
+    o_and_touchevent.apply();
+  }
 #endif
 
 #if SAMP_MODE >= 1
